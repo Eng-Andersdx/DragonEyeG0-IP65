@@ -2,7 +2,7 @@
   ******************************************************************************
   * @file    KeySampler.cpp
   * @author  Anders Engineering Team
-  * @version 1.1
+  * @version 1.0
   * @brief   This file provides a set of functions needed to sense rotation of rotary
   ******************************************************************************
   * @attention
@@ -24,8 +24,6 @@
  * -----------------------------------------------------------------------------
  * -----------------------------------------------------------------------------
  * 1.0     | 2025-06-10 | R.Gopan   | Initial BSP
- * 1.1     | 2026-11-23 | R.Gopan   | Updated the Encoder Key Events to 52, 53 and 54
- * 									  knobTick() for haptic timing
  * -----------------------------------------------------------------------------
  * Notes:
  * - Always increment version when making manual changes.
@@ -46,7 +44,7 @@ static TIM_TypeDef* const LINE_TIMER = TIM17;
 volatile int val;
 extern volatile uint8_t Touch_Event_Flag;
 
-#if __KEYSAMPLER_HPP != 0101	/* BSP Rotary REVISION v.1.0 */
+#if __KEYSAMPLER_HPP != 0100	/* BSP Rotary REVISION v.1.0 */
 #error Wrong API version file (KeySampler.hpp).
 #endif
 
@@ -88,6 +86,9 @@ signed long			lEncoderPosition = 0;
 static uint8_t             clockwise_counter=0;
 static uint8_t             anti_clockwise_counter=0;
 static uint8_t             push_counter=0;
+volatile uint32_t pushStartTick = 0;
+volatile uint32_t pushDuration  = 0;
+#define LONG_PRESS_THRESHOLD 1000
 uint8_t				ui8EncoderPushed = 0;
 
 static uint8_t lastABState = 0;
@@ -146,10 +147,9 @@ uint32_t PrevStata_BPush=1;
   */
 void KeySampler::init()
 {
-	vui8EncoderState_Prev = 0;
-	vlEncoderPosition_Int = 0;
-	lEncoderPosition = 0;
-	ui8EncoderPushed = 0;
+	BSP_PB_Init(BUTTON_LEFT, BUTTON_MODE_EXTI);
+	BSP_PB_Init(BUTTON_RIGHT, BUTTON_MODE_EXTI);
+	BSP_PB_Init(BUTTON_PUSH, BUTTON_MODE_EXTI);
 }
 
 /**
@@ -159,31 +159,31 @@ void KeySampler::init()
   */
 bool KeySampler::sample(uint8_t& key)
 {
-	 knobTick();
 	 uint32_t result = 0;
 
 	 result=BSP_PB_GetState(BUTTON_LEFT);
 	 if(result==0 && PrevStata_BLeft != result){
 		 PrevStata_BLeft = result;
 		 BSP_ENC_ResetRotationValue();
-		 key=52;
+		 key=0;
 	     return true;
 	 }
 	 PrevStata_BLeft = result;
 
 	 result=BSP_PB_GetState(BUTTON_RIGHT);
 	 if(result==0 && PrevStata_BRight != result){
-	 	key=54;
+	 	key=1;
 	   	PrevStata_BRight = result;
 	   	BSP_ENC_ResetRotationValue();
 	    return true;
 	 }
 	 PrevStata_BRight = result;
 
+
 	 result=BSP_PB_GetState(BUTTON_PUSH);
 	 if(result==0 && PrevStata_BPush != result){
 	    PrevStata_BPush = result;
-	    key=53;
+	    key=2;
 	    return true;
 	 }
 	 PrevStata_BPush = result;
@@ -466,5 +466,6 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 
 	if(GPIO_Pin==ENCODER_PIN[PUSH_BUTTON]) {
 			Touch_Event_Flag = 1;
+			ui8EncoderPushed = ENC_PB_PUSHED;
 	}
 }
